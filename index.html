@@ -1,0 +1,92 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NMAT Practice Hub</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#020b2d"><link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#020b2d;--fg:#eef3ff;--card:#0d1a4a;--ac:#5b8def;--fs:16px;--ff:system-ui,sans-serif}
+[data-th=light]{--bg:#f4f6fb;--fg:#10183a;--card:#fff;--ac:#2f5fd0}
+[data-th=black]{--bg:#000;--fg:#eee;--card:#161616;--ac:#6ea0ff}
+[data-th=forest]{--bg:#0b2a1e;--fg:#eafff4;--card:#12402e;--ac:#3ddc97}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:var(--fs)/1.5 var(--ff);padding:0 14px 90px}
+h1{font-size:1.4em}.card,.ch,.q,.ex{background:var(--card);border-radius:12px;padding:12px 14px;margin:8px 0}
+.card{display:flex;justify-content:space-between;cursor:pointer}.card span,small{opacity:.7}
+.q{white-space:pre-wrap;font-weight:600}.ch{cursor:pointer;border:2px solid transparent}.ch.ok{border-color:#2ecc71;background:#14532d}.ch.no{border-color:#e74c3c;background:#5a1a1a}
+.ex{border-left:4px solid var(--ac);white-space:pre-wrap}
+button,select,input,textarea{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--ac);border-radius:10px;padding:10px 14px;margin:4px 4px 4px 0}
+button{background:var(--ac);color:#fff;border:0}button.g{background:var(--card);border:1px solid var(--ac);color:var(--fg)}
+textarea{width:100%;min-height:120px}input[type=text],input[type=password],input[type=number],select{width:100%}input[type=checkbox]{width:auto}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--ac)}nav a{flex:1;text-align:center;padding:12px 0;font-size:.85em;cursor:pointer}nav a.on{color:var(--ac);font-weight:700}
+.flip{min-height:200px;display:flex;align-items:center;justify-content:center;text-align:center;white-space:pre-wrap;cursor:pointer;font-size:1.1em}
+.bar{display:inline-block;width:11%;margin-right:2%;background:var(--ac);vertical-align:bottom;border-radius:4px 4px 0 0}
+#busy{display:none;position:fixed;inset:0;background:#000c;z-index:9;align-items:center;justify-content:center;text-align:center;padding:30px}
+#pr{display:none}@media print{body>*:not(#pr){display:none!important}#pr{display:block;color:#000;background:#fff;font:12pt Times,serif}}
+</style></head><body>
+<div id="app"></div><div id="busy"></div><div id="pr"></div>
+<script>
+const F=["Biology","Chemistry","Physics","Quantitative","IR","PA","Social Science","Verbal"];
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let S;try{S=JSON.parse(localStorage.nph)}catch(e){}
+S=S||{sets:[],log:[],cfg:{theme:'navy',fs:16,ff:'system-ui,sans-serif',sound:1,expl:1,model:'claude-sonnet-5-5',key:'',rem:''}};
+const save=()=>localStorage.nph=JSON.stringify(S),get=id=>S.sets.find(s=>s.id==id),today=()=>new Date().toISOString().slice(0,10);
+let v={t:'home'};const go=x=>{v=x;scrollTo(0,0);render()};
+function beep(ok){if(!S.cfg.sound)return;try{const a=new AudioContext(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=ok?880:220;g.gain.value=.1;o.start();o.stop(a.currentTime+.15)}catch(e){}}
+function render(){const c=S.cfg,r=document.documentElement;r.dataset.th=c.theme;r.style.setProperty('--fs',c.fs+'px');r.style.setProperty('--ff',c.ff);
+ const m={home,folder,set,quiz,cards,create,stats,settings,help}[v.t];$('#app').innerHTML=m()+nav()}
+const nav=()=>`<nav>${[['home','🏠','Home'],['create','✨','Create'],['stats','📊','Stats'],['settings','⚙️','Settings'],['help','❓','Help']].map(([t,i,n])=>`<a class="${v.t==t?'on':''}" onclick="go({t:'${t}'})">${i}<br>${n}</a>`).join('')}</nav>`;
+const home=()=>`<h1>NMAT Practice Hub</h1>${F.map(f=>{const n=S.sets.filter(s=>s.f==f).length;return `<div class="card" onclick="go({t:'folder',f:'${f}'})"><b>${f}</b><span>${n} set${n==1?'':'s'}</span></div>`}).join('')}`;
+const folder=()=>`<button class="g" onclick="go({t:'home'})">← Back</button><h1>${v.f}</h1>${S.sets.filter(s=>s.f==v.f).map(s=>`<div class="card" onclick="go({t:'set',id:'${s.id}'})"><b>${esc(s.title)}</b><span>${s.items.length} items</span></div>`).join('')||'<p>No sets yet.</p>'}<button onclick="go({t:'create',f:'${v.f}',sel:[]})">+ New set here</button>`;
+const set=()=>{const s=get(v.id);if(!s)return home();return `<button class="g" onclick="go({t:'folder',f:'${s.f}'})">← Back</button><h1>${esc(s.title)}</h1><p>${s.items.length} items · ${s.f}</p>
+<button onclick="go({t:'quiz',id:'${s.id}',i:0,sel:null,ok:0})">▶ Practice</button><button onclick="go({t:'cards',id:'${s.id}',i:0,flip:0})">🃏 Flashcards</button><button onclick="pdf('${s.id}',0)">📄 PDF exam</button><button onclick="pdf('${s.id}',1)">📘 PDF reviewer</button><button onclick="go({t:'create',f:'${s.f}',sel:['${s.id}'],app:1})">➕ Add more</button><button class="g" onclick="del('${s.id}')">🗑 Delete</button>`};
+function del(id){if(confirm('Delete this set?')){S.sets=S.sets.filter(s=>s.id!=id);save();go({t:'home'})}}
+function quiz(){const s=get(v.id),it=s.items[v.i];
+ if(!it)return `<h1>Done</h1><p>${v.ok}/${s.items.length} correct (${Math.round(100*v.ok/s.items.length)}%)</p><button onclick="go({t:'quiz',id:'${s.id}',i:0,sel:null,ok:0})">Retry</button><button class="g" onclick="go({t:'set',id:'${s.id}'})">Back</button>`;
+ return `<button class="g" onclick="go({t:'set',id:'${s.id}'})">✕ Exit</button> <small>${v.i+1}/${s.items.length}</small><div class="q">${esc(it.q)}</div>${it.c.map((c,j)=>`<div class="ch ${v.sel!=null?(j==it.a?'ok':j==v.sel?'no':''):''}" onclick="pick(${j})">${'ABCD'[j]}. ${esc(c)}</div>`).join('')}${v.sel!=null?`<div class="ex">${v.sel==it.a?'✅ Correct':'❌ Wrong. Answer: '+'ABCD'[it.a]}${S.cfg.expl?'\n\n'+esc(it.e):''}</div><button onclick="v.i++;v.sel=null;render()">Next ›</button>`:''}`}
+function pick(j){if(v.sel!=null)return;const s=get(v.id),ok=j==s.items[v.i].a;v.sel=j;if(ok)v.ok++;S.log.push({d:today(),f:s.f,ok:+ok});save();beep(ok);render()}
+function cards(){const s=get(v.id),it=s.items[v.i];if(!it)return `<h1>Deck finished</h1><button onclick="go({t:'set',id:'${s.id}'})">Back</button>`;
+ return `<button class="g" onclick="go({t:'set',id:'${s.id}'})">✕ Exit</button> <small>${v.i+1}/${s.items.length}</small><div class="card flip" onclick="v.flip=!v.flip;render()">${v.flip?esc('ABCD'[it.a]+'. '+it.c[it.a]+'\n\n'+it.e):esc(it.q)}</div><button class="g" onclick="v.i=Math.max(0,v.i-1);v.flip=0;render()">‹ Prev</button><button onclick="v.i++;v.flip=0;render()">Next ›</button>`}
+function create(){const f=v.f||'Auto';return `<h1>Create practice set</h1>
+<label>Topics or pasted notes</label><textarea id="tx" placeholder="e.g. Cell cycle, Mendelian genetics, enzyme kinetics… or paste your notes / sample quiz"></textarea>
+<label>Upload PDF / TXT / MD / CSV (for PPT: export to PDF first)</label><input type="file" id="fi" accept=".pdf,.txt,.md,.csv">
+<label>Folder</label><select id="fl">${['Auto',...F].map(x=>`<option ${x==f?'selected':''}>${x}</option>`).join('')}</select>
+<label>Number of items</label><input type="number" id="n" value="50" min="1" max="200">
+${S.sets.length?`<p><b>Base on existing sets (mix or combine):</b></p>${S.sets.map(s=>`<div><label><input type="checkbox" class="cb" value="${s.id}" ${(v.sel||[]).includes(s.id)?'checked':''}> ${esc(s.title)} <small>(${s.f})</small></label></div>`).join('')}<label><input type="checkbox" id="ap" ${v.app?'checked':''}> Append to the first selected set</label>`:''}
+<br><button onclick="doGen()">Generate</button>`}
+const b64=f=>new Promise(r=>{const a=new FileReader;a.onload=()=>r(a.result.split(',')[1]);a.readAsDataURL(f)});
+const SYS=`You are a Lead Psychometrician at the Center for Educational Measurement (Philippines). Write NMAT-style 4-option multiple-choice items at 90th-99th percentile difficulty, within the given material only. Mix: 20% conceptual application, 50% multi-step vignettes/data interpretation, 30% synthesis of two concepts. About 20% must be Roman-numeral items: the stem then statements on separate lines labelled "I.", "II.", "III.", with choices like "I only", "II and III only", "I, II and III" listed fewest statements first; vary the truth pattern. Exactly one defensible answer. No "All/None of the above", no "Both A and B" in standard items; at most 1 negative stem per batch. Distractors must be parallel and reflect real misconceptions. No-calculator numeric work (round numbers). Use plain text for formulas (H2O, x^2, ->, Δ). Vary the correct letter. Each explanation: a 30-second shortcut plus why each wrong option fails (for Roman items, say whether each statement is true or false). Reply with JSON only.`;
+async function call(k,i,tot,src,pdf,avoid,fl){
+ const p=`${src?'MATERIAL:\n'+src.slice(0,60000)+'\n\n':''}Write ${k} items. This is batch ${i+1} of ${tot}; cover subtopics different from the other batches.${avoid.length?' Do NOT repeat these existing stems: '+JSON.stringify(avoid):''}\nJSON schema: {"folder":"one of ${F.join('|')}","title":"short set title","items":[{"q":"stem (with statements on new lines if Roman)","c":["choice A","choice B","choice C","choice D"],"a":0,"e":"explanation"}]} where a is the index 0-3 of the correct choice.`;
+ const content=pdf?[{type:'document',source:{type:'base64',media_type:'application/pdf',data:pdf}},{type:'text',text:p}]:p;
+ const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':S.cfg.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:S.cfg.model,max_tokens:12000,system:SYS,messages:[{role:'user',content}]})});
+ const j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);
+ const t=j.content.map(x=>x.text||'').join('');return JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1))}
+function shuf(it){if(/^(I{1,3}|IV)\b/.test(it.c[0]))return it;const o=[0,1,2,3].sort(()=>Math.random()-.5);return {...it,c:o.map(i=>it.c[i]),a:o.indexOf(it.a)}}
+async function doGen(){
+ if(!S.cfg.key){alert('Add your Anthropic API key in Settings first.');return go({t:'settings'})}
+ const n=Math.max(1,Math.min(200,+$('#n').value||50)),fl=$('#fl').value,sel=[...document.querySelectorAll('.cb:checked')].map(x=>x.value),app=$('#ap')&&$('#ap').checked&&sel.length;
+ const base=S.sets.filter(s=>sel.includes(s.id)),file=$('#fi').files[0];let src=[$('#tx').value.trim(),...base.map(s=>s.src)].filter(Boolean).join('\n\n'),pdf=null;
+ if(file){if(/\.pdf$/i.test(file.name))pdf=await b64(file);else src+='\n\n'+await file.text()}
+ if(!src&&!pdf)return alert('Add topics, notes, or a file.');
+ const B=$('#busy');B.style.display='flex';B.textContent=`Generating ${n} items… this can take 1–2 minutes. Keep this screen open.`;
+ try{const avoid=base.flatMap(s=>s.items.map(i=>i.q.slice(0,70))).slice(-100),ch=[];for(let r=n;r>0;r-=10)ch.push(Math.min(10,r));
+  const res=await Promise.all(ch.map((k,i)=>call(k,i,ch.length,src,pdf,avoid,fl)));
+  const items=res.flatMap(r=>r.items).filter(i=>i&&i.c&&i.c.length==4&&i.a>=0&&i.a<4).map(shuf);if(!items.length)throw new Error('No valid items returned.');
+  const folder=fl!='Auto'?fl:(F.includes(res[0].folder)?res[0].folder:'Verbal');
+  if(app){base[0].items.push(...items);base[0].src=(base[0].src+'\n'+src).slice(0,60000);save();go({t:'set',id:base[0].id})}
+  else{const s={id:'s'+Date.now(),title:res[0].title||'Practice Set',f:folder,items,src:src.slice(0,60000)};S.sets.push(s);save();go({t:'set',id:s.id})}
+ }catch(e){alert('Generation failed: '+e.message)}B.style.display='none'}
+function pdf(id,rev){const s=get(id);$('#pr').innerHTML=`<h1 style="text-align:center">NMAT ${esc(s.f).toUpperCase()}: ${esc(s.title)}</h1>`+s.items.map((it,i)=>`<div style="break-inside:avoid;margin:10pt 0"><b>${i+1}.</b> <span style="white-space:pre-wrap">${esc(it.q)}</span>${it.c.map((c,j)=>`<div style="margin-left:18pt">○ ${'ABCD'[j]}. ${esc(c)}</div>`).join('')}${rev?`<div style="margin-left:18pt"><b>Answer: ${'ABCD'[it.a]}</b> — <span style="white-space:pre-wrap">${esc(it.e)}</span></div>`:''}</div>`).join('')+(rev?'':'<h2 style="break-before:page">Answer key</h2>'+s.items.map((it,i)=>`${i+1}. ${'ABCD'[it.a]}`).join(' &nbsp; '));print()}
+function stats(){const L=S.log,t=L.filter(x=>x.d==today()),ac=a=>a.length?Math.round(100*a.filter(x=>x.ok).length/a.length)+'%':'–';
+ const days=[...Array(7)].map((_,i)=>{const d=new Date(Date.now()-(6-i)*864e5).toISOString().slice(0,10);return L.filter(x=>x.d==d).length}),mx=Math.max(1,...days);
+ return `<h1>Progress</h1><div class="card"><span>Today</span><b>${t.length} answered · ${ac(t)}</b></div><div class="card"><span>All time</span><b>${L.length} answered · ${ac(L)}</b></div><p>Last 7 days</p><div style="height:90px">${days.map(n=>`<div class="bar" style="height:${8+82*n/mx}px" title="${n}"></div>`).join('')}</div><p>By subtest</p>${F.map(f=>{const a=L.filter(x=>x.f==f);return a.length?`<div class="card"><span>${f}</span><b>${a.length} · ${ac(a)}</b></div>`:''}).join('')}`}
+const opt=(a,x)=>a.map(([k,n])=>`<option value="${k}" ${k==x?'selected':''}>${n}</option>`).join('');
+const settings=()=>{const c=S.cfg;return `<h1>Settings</h1><label>Anthropic API key (stored only on this device)</label><input type="password" value="${esc(c.key)}" onchange="S.cfg.key=this.value.trim();save()"><label>Model</label><input type="text" value="${esc(c.model)}" onchange="S.cfg.model=this.value.trim();save()">
+<label>Theme</label><select onchange="S.cfg.theme=this.value;save();render()">${opt([['navy','Navy'],['light','Light'],['black','Black'],['forest','Forest']],c.theme)}</select>
+<label>Font</label><select onchange="S.cfg.ff=this.value;save();render()">${opt([['system-ui,sans-serif','Sans'],['Georgia,serif','Serif'],['monospace','Mono']],c.ff)}</select>
+<label>Font size: ${c.fs}px</label><input type="range" min="13" max="26" value="${c.fs}" onchange="S.cfg.fs=+this.value;save();render()">
+<p><label><input type="checkbox" ${c.sound?'checked':''} onchange="S.cfg.sound=+this.checked;save()"> Sound effects</label></p><p><label><input type="checkbox" ${c.expl?'checked':''} onchange="S.cfg.expl=+this.checked;save()"> Show explanations after answering</label></p>
+<label>Daily study reminder</label><input type="time" value="${c.rem}" onchange="S.cfg.rem=this.value;save();Notification.requestPermission()"><br>
+<button onclick="exp()">Export backup</button><button class="g" onclick="$('#imp').click()">Import backup</button><input id="imp" type="file" hidden accept=".json" onchange="imp(this.files[0])"><button class="g" onclick="if(confirm('Erase ALL data?')){localStorage.clear();location.reload()}">Reset</button><p><small>v1.0 · Not affiliated with or endorsed by CEM. "NMAT" belongs to its owner.</small></p>`};
+function exp(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)]));a.download='nmat-hub-backup.json';a.click()}
+async function imp(f){try{S=JSON.parse(await f.text());save();render()}catch(e){alert('Invalid file')}}
+const help=()=>`<h1>Help</h1><p><b>1.</b> Settings → paste your API key.<br><b>2.</b> Create → type topics or upload notes/PDF, choose a count, Generate. It auto-files into a subtest folder.<br><b>3.</b> Open a set to practice (instant right/wrong), flashcards, or print a PDF exam/reviewer (choose "Save as PDF").<br><b>4.</b> Add more: open a set → Add more. Combine: in Create, tick several sets.<br><b>5.</b> Back up your data from Settings to move it between devices.</p><p><small>Questions are AI-generated. Verify answers against your reviewers.</small></p>`;
+setInterval(()=>{const r=S.cfg.rem,n=new Date().toTimeString().slice(0,5);if(r&&n==r&&S.lastRem!=today()&&Notification.permission=='granted'){S.lastRem=today();save();navigator.serviceWorker.ready.then(g=>g.showNotification('NMAT Practice Hub','Time for today\u2019s practice set!',{icon:'icon-192.png'}))}},30000);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+render();
+</script></body></html>
